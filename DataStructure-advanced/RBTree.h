@@ -1,3 +1,4 @@
+#pragma once
 #include <iostream>
 using namespace std;
 
@@ -25,11 +26,120 @@ struct RBTreeNode
     T _key;
 };
 
-template<class T>
+template<class T, class Ref, class Ptr>
+struct RBTreeIterator
+{
+    typedef RBTreeNode<T> Node;
+    typedef RBTreeIterator<T, Ref, Ptr> Self;
+
+    RBTreeIterator(Node* node)
+    :_node(node)
+    {}
+
+    Ref operator*()
+    {
+        return _node->_key;
+    }
+
+    Ptr operator->()
+    {
+        return &_node->_key;
+    }
+
+    Self& operator++()
+    {
+        if(_node->_right)
+        {
+            _node = _node->_right;
+            while(_node->_left) _node = _node->_left;
+        }
+        else
+        {
+            Node* parent = _node->_parent;
+            Node* cur = _node;
+            while(parent && cur == parent->_right)
+            {
+                cur = parent;
+                parent = parent->_parent;
+            }
+            _node = parent;
+        }
+
+        return *this;
+    }
+
+    bool operator==(const Self& s) const
+    {
+        return _node == s._node;
+    }
+
+    bool operator!=(const Self& s) const
+    {
+        return _node != s._node;
+    }
+
+    Node* _node;
+};
+
+template<class K, class T, class KOfT> //KOfT 作为仿函数，提取data当中用来比较的Key
 class RBTree
 {
 public:
     typedef RBTreeNode<T> Node;
+    typedef RBTreeIterator<T, T&, T*> iterator;
+    typedef RBTreeIterator<T, const T&, const T*> const_iterator;
+
+    iterator begin()
+    {
+        Node* cur = _root;
+        while(cur && cur->_left)
+        {
+            cur = cur->_left;
+        }
+        return iterator(cur);
+    }
+
+    iterator end()
+    {
+        return iterator(nullptr);
+    }
+
+    const_iterator begin() const
+    {
+        Node* cur = _root;
+        while(cur && cur->_left)
+        {
+            cur = cur->_left;
+        }
+        return const_iterator(cur);
+    }
+
+    const_iterator end() const
+    {
+        return const_iterator(nullptr);
+    }
+
+    iterator Find(const K& key)
+    {
+        Node* cur = _root;
+        KOfT kot;
+        while(cur)
+        {
+            if(kot(cur->_key) > key)
+            {
+                cur = cur->_left;
+            }
+            else if(kot(cur->_key) < key)
+            {
+                cur = cur->_right;
+            }
+            else
+            {
+                return iterator(cur);
+            }
+        }
+        return end();
+    }
 
     RBTree()
     :_root(nullptr)
@@ -46,41 +156,42 @@ public:
         return _Size(_root);
     }
 
-    bool Insert(const T& key)
+    pair<iterator, bool> Insert(const T& key)
     {
+        KOfT kot;
         if (_root == nullptr)
         {
             _root = new Node(key);
             _root->_color = BLACK;
-            return true;
+            return {_root, true};
         }
 
         Node* root = _root;
         Node* tmp = root;
         while (root != nullptr)
         {
-            if (key > root->_key)
+            if (key > kot(root->_key))
             {
                 tmp = root;
                 root = root->_right;
             }
-            else if (key < root->_key)
+            else if (key < kot(root->_key))
             {
                 tmp = root;
                 root = root->_left;
             }
             else
             {
-                return false;
+                return {root, false};
             }
         }
 
         Node* cur = new Node(key);
-        if (key < tmp->_key)
+        if (key < kot(tmp->_key))
         {
             tmp->_left = cur;
         }
-        else if (key > tmp->_key)
+        else if (key > kot(tmp->_key))
         {
             tmp->_right = cur;
         }
@@ -146,7 +257,7 @@ public:
 
         _root->_color = BLACK;
 
-        return true;
+        return {cur, true};
     }
 
 private:
@@ -280,19 +391,19 @@ private:
     RBTreeNode<T>* _root;
 };
 
-int main()
-{
-    RBTree<int> t;
-    // 插入大量的随机数据，或者递增/递减的极端数据
-    int arr[] = { 16, 3, 7, 11, 9, 26, 18, 14, 15, 1, 2, 3, 4, 5, 100, 99, 88 };
+// int main()
+// {
+//     RBTree<int> t;
+//     // 插入大量的随机数据，或者递增/递减的极端数据
+//     int arr[] = { 16, 3, 7, 11, 9, 26, 18, 14, 15, 1, 2, 3, 4, 5, 100, 99, 88 };
     
-    for (auto e : arr)
-    {
-        t.Insert(e);
-    }
+//     for (auto e : arr)
+//     {
+//         t.Insert(e);
+//     }
 
-    t.InOrder();
-    cout << "是否是合法的红黑树: " << (t.IsBalance() ? "是" : "否") << endl;
+//     t.InOrder();
+//     cout << "是否是合法的红黑树: " << (t.IsBalance() ? "是" : "否") << endl;
 
-    return 0;
-}
+//     return 0;
+// }
